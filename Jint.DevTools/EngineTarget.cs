@@ -255,6 +255,52 @@ public sealed class EngineTarget : DevToolsTarget, IAsyncDisposable
     }
 
     /// <summary>
+    /// Gets or sets how long the engine may stay paused with no client saying what to do next.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="DevToolsServer.AddTarget(EngineTarget)"/> overwrites it with
+    /// <see cref="DevToolsServerOptions.PauseTimeout"/>; it is set here for a target that is only ever reached
+    /// through <see cref="Attach"/>, with no server.
+    /// </remarks>
+    public new TimeSpan PauseTimeout
+    {
+        get => base.PauseTimeout;
+        set => base.PauseTimeout = value;
+    }
+
+    /// <summary>
+    /// Opens a direct conversation with this target over a connection the host owns — the client-mode
+    /// counterpart of a <c>/devtools/page/</c> socket the server would have accepted.
+    /// </summary>
+    /// <param name="connection">The host's connection. <see cref="HostConnection.Close"/> ends the session.</param>
+    /// <remarks>
+    /// No server, no listener and no thread: the host dials out (to a relay a debugger connects to), feeds what
+    /// it reads into <see cref="HostConnection.Receive"/> and writes what the connection's send callback hands
+    /// it. Commands are answered on the next <see cref="Pump"/>, exactly as for a server-accepted connection.
+    /// Closing the connection detaches the session, which also lets a paused engine go.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="connection"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException"><paramref name="connection"/> is already attached.</exception>
+    /// <exception cref="ObjectDisposedException">The target has been disposed.</exception>
+    public void Attach(HostConnection connection)
+    {
+        if (connection is null)
+        {
+            Throw.ArgumentNull(nameof(connection));
+        }
+
+        ThrowIfDisposed();
+        connection.MarkAttached();
+
+        var session = DevToolsServer.OpenTargetSession(connection, this);
+        ((Transport.IDevToolsConnection) connection).Closed = session.Detach;
+        if (connection.IsClosed)
+        {
+            session.Detach();
+        }
+    }
+
+    /// <summary>
     /// Pumps until a client releases a target started with
     /// <see cref="EngineTargetOptions.WaitForDebuggerOnStart"/>.
     /// </summary>

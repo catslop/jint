@@ -45,11 +45,13 @@ namespace Jint.DevTools
         public EngineTarget(Jint.Engine engine, Jint.DevTools.EngineTargetOptions? options = null) { }
         public Jint.Engine Engine { get; }
         public new bool IsWaitingForDebugger { get; }
+        public new System.TimeSpan PauseTimeout { get; set; }
         public new string TargetId { get; }
         public Jint.DevTools.ThreadMode ThreadMode { get; }
         public new string Title { get; }
         public new string Type { get; }
         public new string Url { get; }
+        public void Attach(Jint.DevTools.HostConnection connection) { }
         public System.Threading.Tasks.ValueTask DisposeAsync() { }
         public void Post(System.Action<Jint.Engine> work) { }
         public System.Threading.Tasks.Task PostAsync(System.Action<Jint.Engine> work) { }
@@ -65,6 +67,13 @@ namespace Jint.DevTools
         public string Title { get; set; }
         public string Url { get; set; }
         public bool WaitForDebuggerOnStart { get; set; }
+    }
+    public sealed class HostConnection
+    {
+        public HostConnection(System.Action<string> send) { }
+        public bool IsClosed { get; }
+        public void Close() { }
+        public void Receive(string message) { }
     }
     public enum ThreadMode
     {

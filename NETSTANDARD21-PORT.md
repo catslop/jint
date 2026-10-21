@@ -39,6 +39,11 @@ a per-frame update), calls its `tick()` every 200 ms and serves CDP on `127.0.0.
 - `DevToolsServerOptions.VersionAdvertisesBrowserEndpoint` (default `true`): with `false`, `/json/version` answers without
   `webSocketDebuggerUrl`, as Node does, so VS Code's js-debug (`type: node`, attach by port) uses the engine target from
   `/json/list` instead of treating the browser endpoint as the engine.
+- Client-mode transport, for hosts that cannot listen (a WebAssembly build has no sockets or threads of its own):
+  `HostConnection` takes a `send` callback; the host owns the socket, calls `Receive(string)` for each incoming message
+  (from any thread; a command for the engine is answered on the next `Pump`) and `Close()` when the client is gone.
+  `EngineTarget.Attach(HostConnection)` opens a session on it with no `DevToolsServer`, listener or thread in the library.
+  `EngineTarget.PauseTimeout` is public, since such a target has no server to inherit it from.
 
 ## Tests
 
