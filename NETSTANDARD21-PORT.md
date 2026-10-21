@@ -44,6 +44,9 @@ a per-frame update), calls its `tick()` every 200 ms and serves CDP on `127.0.0.
   (from any thread; a command for the engine is answered on the next `Pump`) and `Close()` when the client is gone.
   `EngineTarget.Attach(HostConnection)` opens a session on it with no `DevToolsServer`, listener or thread in the library.
   `EngineTarget.PauseTimeout` is public, since such a target has no server to inherit it from.
+- Single-threaded hosts: `new HostConnection(send, pullWhilePaused)`. While paused, the pause loop calls the pull source on
+  the engine thread (the host makes a synchronous request there) and sends that connection's replies inline, so no other
+  thread or thread pool is needed. A throwing source closes the connection and releases the pause.
 
 ## Tests
 
@@ -87,3 +90,5 @@ Still to keep in mind:
 - Jint core's runtime generic instantiations are reached only when the host exposes CLR objects to scripts.
 - The console mirror's call sites rely on Jint's `Error.prototype.stack`; check frame URLs and lines in the target player.
 - Managed stripping can remove parts of the generated JSON context; keep `link.xml` or test the stripping level you use.
+- In a WebAssembly build the netstandard2.1 `WaitAsync` polyfill still uses a timer (command timeout; harmless if it never
+  fires), and `DevToolsServer` needs threads; use `HostConnection` there.

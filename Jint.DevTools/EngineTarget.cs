@@ -293,7 +293,20 @@ public sealed class EngineTarget : DevToolsTarget, IAsyncDisposable
         connection.MarkAttached();
 
         var session = DevToolsServer.OpenTargetSession(connection, this);
-        ((Transport.IDevToolsConnection) connection).Closed = session.Detach;
+        if (connection.PullsWhilePaused)
+        {
+            PausedSource = connection;
+        }
+
+        ((Transport.IDevToolsConnection) connection).Closed = () =>
+        {
+            if (ReferenceEquals(PausedSource, connection))
+            {
+                PausedSource = null;
+            }
+
+            session.Detach();
+        };
         if (connection.IsClosed)
         {
             session.Detach();

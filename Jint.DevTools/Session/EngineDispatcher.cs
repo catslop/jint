@@ -83,7 +83,7 @@ internal sealed class EngineDispatcher : ICommandGateway, IDisposable
         // in reverse: a command that times out is answered while it is still queued, the caller then
         // disposes its document -- returning its buffers to the pool -- and the engine thread would later
         // read memory somebody else owns. A clone is backed by a document of its own.
-        var item = new CommandItem(session, request with { Parameters = request.Parameters?.Clone() }, context);
+        var item = new CommandItem(session, request with { Parameters = request.Parameters?.Clone() }, context, session.RepliesInline);
         _commands.Enqueue(item);
         ScheduleDrain();
 
@@ -506,14 +506,19 @@ internal sealed class EngineDispatcher : ICommandGateway, IDisposable
         private DevToolsTarget? _target;
         private int _started;
 
-        internal CommandItem(DevToolsSession session, ProtocolRequest request, CommandContext context)
+        internal CommandItem(DevToolsSession session, ProtocolRequest request, CommandContext context, bool inline = false)
         {
             _session = session;
             _request = request;
             _context = context;
+
+            // Normally the reply crosses back on the thread pool, so the engine thread never runs transport
+            // code. A single-threaded host has no thread pool: its replies continue inline on the engine
+            // thread, into a send callback that only queues.
+            Completion = new(inline ? TaskCreationOptions.None : TaskCreationOptions.RunContinuationsAsynchronously);
         }
 
-        internal TaskCompletionSource<string> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource<string> Completion { get; }
 
         /// <summary>Whether the engine thread has begun answering this command.</summary>
         internal bool HasStarted => Volatile.Read(ref _started) != 0;

@@ -71,7 +71,9 @@ namespace Jint.DevTools
     public sealed class HostConnection
     {
         public HostConnection(System.Action<string> send) { }
+        public HostConnection(System.Action<string> send, System.Func<System.TimeSpan, string?> pullWhilePaused) { }
         public bool IsClosed { get; }
+        public bool PullsWhilePaused { get; }
         public void Close() { }
         public void Receive(string message) { }
     }

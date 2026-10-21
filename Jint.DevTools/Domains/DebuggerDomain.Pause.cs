@@ -432,7 +432,18 @@ internal sealed partial class DebuggerDomain
                     return StepMode.None;
                 }
 
-                dispatcher.WaitForWake(TimeSpan.FromMilliseconds(Math.Min(remaining, PollInterval.TotalMilliseconds)), token);
+                var wait = TimeSpan.FromMilliseconds(Math.Min(remaining, PollInterval.TotalMilliseconds));
+
+                // A single-threaded host has nobody else to deliver the next command: the loop pulls it
+                // from the host's synchronous source on this thread instead of parking.
+                if (_target.PausedSource is { IsClosed: false } source)
+                {
+                    source.PullOnce(wait);
+                }
+                else
+                {
+                    dispatcher.WaitForWake(wait, token);
+                }
             }
         }
         finally

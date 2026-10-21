@@ -65,6 +65,12 @@ internal sealed class DevToolsSession
     /// </summary>
     internal string? SessionId { get; }
 
+    /// <summary>
+    /// Gets whether replies must leave inline on the thread that answered them: the connection is a
+    /// single-threaded host's (<see cref="HostConnection.PullsWhilePaused"/>), which has no thread pool.
+    /// </summary>
+    internal bool RepliesInline => _root._connection is HostConnection { PullsWhilePaused: true };
+
     /// <summary>Gets the domains registered on this session.</summary>
     internal IReadOnlyCollection<DevToolsDomain> Domains => _router.Domains;
 

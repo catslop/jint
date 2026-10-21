@@ -192,6 +192,11 @@ V8's `runMessageLoopOnPause`, and the one piece here that cannot be ordinary asy
   engine would still be outstanding and `Debugger.resume` — which arrives afterwards on that same socket —
   could never be read. Replies may then leave out of order, which is what an `id` is for.
 - **Nothing in the pause loop may `await` onto another thread and then touch the engine.**
+- **A single-threaded host has nobody to deliver the resume.** A `HostConnection` built with a pull source
+  (`PullsWhilePaused`, a WebAssembly page) is registered as the target's `PausedSource`: instead of
+  `WaitForWake` the loop calls its source on the engine thread (a synchronous request, bounded by the poll
+  interval) and feeds what comes back to `Receive`. Its commands' `Completion` is created without
+  `RunContinuationsAsynchronously`, so replies leave inline on the engine thread (no thread pool there).
 
 `Debugger.pause` is not an interrupt: it arms a `DebugHandler.Skip` subscription and the *next execution
 point* pauses on it, so an engine inside one long statement is unreachable and `Options.Constraints` bounds

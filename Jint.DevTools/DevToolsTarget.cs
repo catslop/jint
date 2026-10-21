@@ -140,6 +140,12 @@ public abstract class DevToolsTarget : ICommandGateway
     /// <inheritdoc cref="CommandTimeout" path="/remarks"/>
     internal TimeSpan PauseTimeout { get; set; } = DevToolsServerOptions.DefaultPauseTimeout;
 
+    /// <summary>
+    /// Gets or sets the attached connection the pause loop pulls messages from (a single-threaded host), or
+    /// <see langword="null"/> when messages arrive from other threads and the loop just waits for them.
+    /// </summary>
+    internal HostConnection? PausedSource { get; set; }
+
     /// <summary>Gets the token that is cancelled when the target stops running, if it has one.</summary>
     internal virtual CancellationToken StoppingToken => CancellationToken.None;
 

@@ -30,6 +30,7 @@ namespace Jint.DevTools;
 public sealed class HostConnection : IDevToolsConnection
 {
     private readonly Action<string> _send;
+    private readonly Func<TimeSpan, string?>? _pull;
     private int _closed;
     private int _attached;
 
@@ -45,6 +46,39 @@ public sealed class HostConnection : IDevToolsConnection
 
         _send = send;
     }
+
+    /// <summary>
+    /// Creates a connection for a host with ONE thread: outgoing messages go to <paramref name="send"/>, and
+    /// while the debugger holds the engine paused the pause loop fetches incoming messages itself by calling
+    /// <paramref name="pullWhilePaused"/> instead of waiting for another thread to call <see cref="Receive"/>.
+    /// </summary>
+    /// <param name="send">Writes one complete protocol message to the client. Must not block.</param>
+    /// <param name="pullWhilePaused">
+    /// Called on the engine thread, only while paused and only when nothing is queued: blocks for at most the
+    /// given time (a synchronous request in a browser page) and returns the next message the client sent, or
+    /// <see langword="null"/> if none arrived. It may flush what <paramref name="send"/> queued on the same
+    /// request. It must not call <see cref="Receive"/> itself; it may call <see cref="Close"/> (client gone).
+    /// </param>
+    /// <remarks>
+    /// A pulling connection is also answered inline: a command's reply leaves through <paramref name="send"/>
+    /// on the engine thread that ran it, never from a thread-pool continuation (a single-threaded WebAssembly
+    /// runtime has no thread pool to run one). While running, the host still calls <see cref="Receive"/> from
+    /// its frame loop and <see cref="EngineTarget.Pump"/> answers.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">Either argument is <see langword="null"/>.</exception>
+    public HostConnection(Action<string> send, Func<TimeSpan, string?> pullWhilePaused)
+        : this(send)
+    {
+        if (pullWhilePaused is null)
+        {
+            Throw.ArgumentNull(nameof(pullWhilePaused));
+        }
+
+        _pull = pullWhilePaused;
+    }
+
+    /// <summary>Gets whether the pause loop pulls this connection's messages (the single-threaded shape).</summary>
+    public bool PullsWhilePaused => _pull is not null;
 
     /// <summary>Gets whether <see cref="Close"/> has been called.</summary>
     public bool IsClosed => Volatile.Read(ref _closed) != 0;
@@ -81,6 +115,36 @@ public sealed class HostConnection : IDevToolsConnection
         var closed = self.Closed;
         self.Closed = null;
         closed?.Invoke();
+    }
+
+    /// <summary>
+    /// The paused engine's wait: asks the host for the next message for at most <paramref name="timeout"/>
+    /// and delivers it. Engine thread only.
+    /// </summary>
+    internal void PullOnce(TimeSpan timeout)
+    {
+        if (_pull is null || IsClosed)
+        {
+            return;
+        }
+
+        string? message;
+        try
+        {
+            message = _pull(timeout);
+        }
+#pragma warning disable CA1031 // a failing host source must not erupt out of the pause loop; the client is gone.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            Close();
+            return;
+        }
+
+        if (message is not null)
+        {
+            Receive(message);
+        }
     }
 
     /// <summary>Marks the connection as attached, once.</summary>
