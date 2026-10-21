@@ -1,11 +1,12 @@
 # Builds (if needed) and starts samples/NsHost detached, logging to artifacts/nshost.log.
-# NsHost serves CDP on 127.0.0.1:9301 (http://127.0.0.1:9301/json/list) and pumps jint-loop.js.
+# NsHost serves CDP on 127.0.0.1:<Port> (-Port, default 9304)
+# and pumps jint-loop.js.
 #   .\run-nshost.ps1              start (builds the ns2.1 assets + the host first)
 #   .\run-nshost.ps1 -Stop        stop
 param(
   [switch]$Stop,
   [string]$Script = "",
-  [int]$Port = 9301,
+  [int]$Port = 9304,
   [string]$SdkRoot = ""
 )
 $ErrorActionPreference = "Stop"

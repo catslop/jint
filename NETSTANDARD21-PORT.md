@@ -11,7 +11,7 @@ Nothing in `Jint/` is changed.
 |---|---|---|
 | `build-ns21.ps1` | builds `Jint.DevTools` and `Jint` for netstandard2.1 into `artifacts\bin\Jint.DevTools\release_netstandard2.1\` | `-SdkRoot <dotnet root>` (default: the `dotnet` on PATH), `-Configuration` (default `Release`) |
 | `test-ns21.ps1` | runs `Jint.Tests.DevTools` against the netstandard2.1 assets on net10.0; log in `artifacts\test-ns21.log` | `-SdkRoot`, `-Filter <test filter>` |
-| `run-nshost.ps1` | builds and starts the `samples/NsHost` sample detached; log in `artifacts\nshost.log` | `-Port` (default 9301), `-Script` (default `samples/NsHost/jint-loop.js`), `-SdkRoot`, `-Stop` |
+| `run-nshost.ps1` | builds and starts the `samples/NsHost` sample detached; log in `artifacts\nshost.log` | `-Port` (default 9304), `-Script` (default `samples/NsHost/jint-loop.js`), `-SdkRoot`, `-Stop` |
 
 `global.json` asks for SDK 11.0.100 or later in the 11.0 line (older compilers cannot load `Jint.SourceGenerators`).
 `-SdkRoot` can name a dotnet root that is not installed; no `dotnet.exe` there, or no `dotnet` at all, is an error.
