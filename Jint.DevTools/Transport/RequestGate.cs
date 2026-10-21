@@ -103,8 +103,7 @@ internal sealed class RequestGate
 
         if (request.Origin is { } origin && !_anyOrigin && !_origins.Contains(origin))
         {
-            return string.Create(
-                CultureInfo.InvariantCulture,
+            return FormattableString.Invariant(
                 $"Rejected a request from the '{origin}' origin. Add it to DevToolsServerOptions.AllowedOrigins to allow connections from it, or add '*' to allow every origin.");
         }
 
@@ -198,7 +197,7 @@ internal sealed class RequestGate
 
         foreach (var c in port)
         {
-            if (!char.IsAsciiDigit(c))
+            if (!IsAsciiDigit(c))
             {
                 return false;
             }
@@ -231,7 +230,7 @@ internal sealed class RequestGate
                 parts++;
                 digits = 0;
             }
-            else if (char.IsAsciiDigit(c) && digits < 3)
+            else if (IsAsciiDigit(c) && digits < 3)
             {
                 digits++;
             }
@@ -243,4 +242,7 @@ internal sealed class RequestGate
 
         return parts == 3 && digits > 0 && IPAddress.TryParse(name, out _);
     }
+
+    // char.IsAsciiDigit is .NET 7+; the netstandard2.1 asset needs its own.
+    private static bool IsAsciiDigit(char c) => (uint) (c - '0') <= '9' - '0';
 }

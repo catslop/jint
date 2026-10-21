@@ -86,7 +86,7 @@ internal sealed class WebSocketServerTransport : IAsyncDisposable
             return;
         }
 
-        await _stopping.CancelAsync().ConfigureAwait(false);
+        _stopping.Cancel();
         _listener?.Stop();
 
         Task[] pending;
@@ -137,7 +137,13 @@ internal sealed class WebSocketServerTransport : IAsyncDisposable
             TcpClient client;
             try
             {
+#if NETSTANDARD2_1
+                // No cancellable overload here; DisposeAsync cancels and then stops the listener, which
+                // faults the pending accept with an ObjectDisposedException/SocketException caught below.
+                client = await listener.AcceptTcpClientAsync().ConfigureAwait(false);
+#else
                 client = await listener.AcceptTcpClientAsync(cancellationToken).ConfigureAwait(false);
+#endif
             }
             catch (OperationCanceledException)
             {
@@ -195,17 +201,17 @@ internal sealed class WebSocketServerTransport : IAsyncDisposable
                 // whether an identifier it guessed names a target.
                 if (_server.Gate.Refusal(request) is { } refusal)
                 {
-                    await WriteResponseAsync(stream, new HttpDiscoveryResponse(403, "Forbidden", "text/plain; charset=UTF-8", refusal), cancellationToken).ConfigureAwait(false);
+                    await WriteResponseAsync(client, stream, new HttpDiscoveryResponse(403, "Forbidden", "text/plain; charset=UTF-8", refusal), cancellationToken).ConfigureAwait(false);
                     return;
                 }
 
                 if (request.IsWebSocketUpgrade)
                 {
-                    await UpgradeAsync(stream, request, cancellationToken).ConfigureAwait(false);
+                    await UpgradeAsync(client, stream, request, cancellationToken).ConfigureAwait(false);
                 }
                 else
                 {
-                    await ServeDocumentAsync(stream, request, cancellationToken).ConfigureAwait(false);
+                    await ServeDocumentAsync(client, stream, request, cancellationToken).ConfigureAwait(false);
                 }
             }
             catch (IOException)
@@ -219,7 +225,7 @@ internal sealed class WebSocketServerTransport : IAsyncDisposable
         }
     }
 
-    private async Task ServeDocumentAsync(NetworkStream stream, HttpRequestHead request, CancellationToken cancellationToken)
+    private async Task ServeDocumentAsync(TcpClient client, NetworkStream stream, HttpRequestHead request, CancellationToken cancellationToken)
     {
         HttpDiscoveryResponse response;
         try
@@ -233,16 +239,14 @@ internal sealed class WebSocketServerTransport : IAsyncDisposable
             response = new HttpDiscoveryResponse(500, "Internal Server Error", "text/plain; charset=UTF-8", exception.Message);
         }
 
-        await WriteResponseAsync(stream, response, cancellationToken).ConfigureAwait(false);
+        await WriteResponseAsync(client, stream, response, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Writes one complete response and ends the connection's sending half.</summary>
-    private static async Task WriteResponseAsync(NetworkStream stream, HttpDiscoveryResponse response, CancellationToken cancellationToken)
+    private static async Task WriteResponseAsync(TcpClient client, NetworkStream stream, HttpDiscoveryResponse response, CancellationToken cancellationToken)
     {
         var body = Encoding.UTF8.GetBytes(response.Body);
-        var head = string.Create(
-            CultureInfo.InvariantCulture,
-            $"HTTP/1.1 {response.Status} {response.Reason}\r\nContent-Type: {response.ContentType}\r\nContent-Length: {body.Length}\r\n{(response.Allow is { } allow ? "Allow: " + allow + "\r\n" : "")}Connection: close\r\n\r\n");
+        var head = FormattableString.Invariant($"HTTP/1.1 {response.Status} {response.Reason}\r\nContent-Type: {response.ContentType}\r\nContent-Length: {body.Length}\r\n{(response.Allow is { } allow ? "Allow: " + allow + "\r\n" : "")}Connection: close\r\n\r\n");
 
         await stream.WriteAsync(Encoding.ASCII.GetBytes(head), cancellationToken).ConfigureAwait(false);
         await stream.WriteAsync(body, cancellationToken).ConfigureAwait(false);
@@ -254,17 +258,17 @@ internal sealed class WebSocketServerTransport : IAsyncDisposable
         // in the send buffer. The client then sees a connection reset rather than the body, which is a
         // failure that only shows up when the machine is loaded enough for the timing to matter. A FIN says
         // "that is the whole response" and leaves the delivered bytes delivered.
-        Shutdown(stream);
+        Shutdown(client);
     }
 
     /// <summary>
     /// Ends the sending half of a connection, ignoring a socket that has already gone.
     /// </summary>
-    private static void Shutdown(NetworkStream stream)
+    private static void Shutdown(TcpClient client)
     {
         try
         {
-            stream.Socket.Shutdown(SocketShutdown.Send);
+            client.Client.Shutdown(SocketShutdown.Send);
         }
         catch (SocketException)
         {
@@ -274,14 +278,14 @@ internal sealed class WebSocketServerTransport : IAsyncDisposable
         }
     }
 
-    private async Task UpgradeAsync(NetworkStream stream, HttpRequestHead request, CancellationToken cancellationToken)
+    private async Task UpgradeAsync(TcpClient client, NetworkStream stream, HttpRequestHead request, CancellationToken cancellationToken)
     {
         var (kind, routed) = Route(request.Path);
         if (kind == RouteKind.None)
         {
             // Answered as an ordinary 404 rather than upgraded and then closed: a client that guessed a
             // path reads the status, and one that was upgraded first would only see the socket go.
-            await ServeDocumentAsync(stream, request with { Path = "/none" }, cancellationToken).ConfigureAwait(false);
+            await ServeDocumentAsync(client, stream, request with { Path = "/none" }, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -290,7 +294,12 @@ internal sealed class WebSocketServerTransport : IAsyncDisposable
         // proxy cannot be tricked into completing an upgrade -- so the weakness the analyzer names is not one
         // here, and substituting a stronger hash would simply fail every client.
 #pragma warning disable CA5350
+#if NETSTANDARD2_1
+        using var sha1 = SHA1.Create();
+        var accept = Convert.ToBase64String(sha1.ComputeHash(Encoding.ASCII.GetBytes(request.UpgradeKey + WebSocketGuid)));
+#else
         var accept = Convert.ToBase64String(SHA1.HashData(Encoding.ASCII.GetBytes(request.UpgradeKey + WebSocketGuid)));
+#endif
 #pragma warning restore CA5350
         var head = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + accept + "\r\n\r\n";
 

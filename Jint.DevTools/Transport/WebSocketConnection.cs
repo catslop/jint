@@ -80,7 +80,7 @@ internal sealed class WebSocketConnection : IDevToolsConnection, IAsyncDisposabl
     /// </remarks>
     public ValueTask SendTrackedAsync(string message, CancellationToken cancellationToken = default)
     {
-        var written = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var written = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         if (!_outgoing.Writer.TryWrite(new Outgoing(message, written)))
         {
@@ -97,7 +97,7 @@ internal sealed class WebSocketConnection : IDevToolsConnection, IAsyncDisposabl
     /// Completed once the message has left the queue one way or another, or <see langword="null"/> when
     /// nobody is waiting.
     /// </param>
-    private readonly record struct Outgoing(string? Message, TaskCompletionSource? Written);
+    private readonly record struct Outgoing(string? Message, TaskCompletionSource<bool>? Written);
 
     /// <summary>
     /// Asks for the connection to close once the command that asked for it has been answered.
@@ -168,7 +168,7 @@ internal sealed class WebSocketConnection : IDevToolsConnection, IAsyncDisposabl
     {
         while (_outgoing.Reader.TryRead(out var abandoned))
         {
-            abandoned.Written?.TrySetResult();
+            abandoned.Written?.TrySetResult(true);
         }
     }
 
@@ -335,7 +335,7 @@ internal sealed class WebSocketConnection : IDevToolsConnection, IAsyncDisposabl
 
                     // The one moment a tracked send is waiting for: the bytes are on the socket and the
                     // string is nobody's any more.
-                    outgoing.Written?.TrySetResult();
+                    outgoing.Written?.TrySetResult(true);
                     outgoing = default;
                 }
             }
@@ -352,11 +352,11 @@ internal sealed class WebSocketConnection : IDevToolsConnection, IAsyncDisposabl
             // Nothing left waiting, whichever way this ended: the message in hand when the socket went, and
             // everything still queued behind it. A tracked send completes on failure exactly as on success —
             // what its caller is waiting for is that the message is no longer its own.
-            outgoing.Written?.TrySetResult();
+            outgoing.Written?.TrySetResult(true);
 
             while (_outgoing.Reader.TryRead(out var abandoned))
             {
-                abandoned.Written?.TrySetResult();
+                abandoned.Written?.TrySetResult(true);
             }
         }
     }

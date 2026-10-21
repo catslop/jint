@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A net8.0 console host that deliberately references the netstandard2.1 assets of Jint.DevTools and Jint
+    (the DLLs an AOT host such as a Unity player loads) rather than the net8.0 ones, so that a CDP client
+    attaching to it debugs the port. Build the assets first: ..\..\build-ns21.ps1. Run: ..\..\run-nshost.ps1.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>NsHost</RootNamespace>
+    <!-- Same package versions as the library leg (Directory.Packages.props); nothing here is published. -->
+    <NoWarn>$(NoWarn);CA1303;CA1849;CA2007</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Jint.DevTools">
+      <HintPath>..\..\artifacts\bin\Jint.DevTools\release_netstandard2.1\Jint.DevTools.dll</HintPath>
+    </Reference>
+    <Reference Include="Jint">
+      <HintPath>..\..\artifacts\bin\Jint.DevTools\release_netstandard2.1\Jint.dll</HintPath>
+    </Reference>
+    <!-- What those two DLLs depend on (see NETSTANDARD21-PORT.md for the full closure). -->
+    <PackageReference Include="Acornima" />
+    <PackageReference Include="System.Text.Json" />
+    <PackageReference Include="System.Threading.Channels" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Remove="Acornima" />
+    <Using Remove="Acornima.Ast" />
+  </ItemGroup>
+
+</Project>

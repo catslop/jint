@@ -37,6 +37,7 @@ namespace Jint.DevTools
         public System.TimeSpan PauseTimeout { get; set; }
         public int Port { get; set; }
         public string? Product { get; set; }
+        public bool VersionAdvertisesBrowserEndpoint { get; set; }
     }
     public abstract class DevToolsTarget { }
     public sealed class EngineTarget : Jint.DevTools.DevToolsTarget, System.IAsyncDisposable

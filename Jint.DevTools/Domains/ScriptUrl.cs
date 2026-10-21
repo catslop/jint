@@ -75,7 +75,7 @@ internal static class ScriptUrl
     /// </summary>
     private static bool HasScheme(string name)
     {
-        if (name.Length == 0 || !char.IsAsciiLetter(name[0]))
+        if (name.Length == 0 || !IsAsciiLetter(name[0]))
         {
             return false;
         }
@@ -88,7 +88,7 @@ internal static class ScriptUrl
                 return i > 1;
             }
 
-            if (!char.IsAsciiLetterOrDigit(c) && c != '+' && c != '-' && c != '.')
+            if (!IsAsciiLetterOrDigit(c) && c != '+' && c != '-' && c != '.')
             {
                 return false;
             }
@@ -97,9 +97,14 @@ internal static class ScriptUrl
         return false;
     }
 
+    // char.IsAsciiLetter and char.IsAsciiLetterOrDigit are .NET 7+; the netstandard2.1 asset needs its own.
+    private static bool IsAsciiLetter(char c) => (uint) ((c | 0x20) - 'a') <= 'z' - 'a';
+
+    private static bool IsAsciiLetterOrDigit(char c) => IsAsciiLetter(c) || (uint) (c - '0') <= '9' - '0';
+
     /// <summary>Whether a name is <c>D:\…</c> or <c>D:/…</c>, the shape a Windows absolute path has.</summary>
     private static bool IsDriveRooted(string name)
-        => name.Length > 2 && char.IsAsciiLetter(name[0]) && name[1] == ':' && (name[2] == '\\' || name[2] == '/');
+        => name.Length > 2 && IsAsciiLetter(name[0]) && name[1] == ':' && (name[2] == '\\' || name[2] == '/');
 
     /// <summary>
     /// Percent-encodes each segment of a slash-separated path, leaving the separators alone.

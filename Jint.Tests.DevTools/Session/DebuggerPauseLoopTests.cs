@@ -28,10 +28,17 @@ public class DebuggerPauseLoopTests
     /// — which for a pumped engine is inside the next timer callback.
     /// </summary>
     [Test]
+#if JINT_DEVTOOLS_NETSTANDARD
+    [Ignore("The netstandard2.1 Jint.dll has no web APIs, so there is no setInterval to pause inside of; the pause loop itself is covered by the other tests in this class.")]
+#endif
     public async Task PauseStopsATimerLoopAtTheNextExecutionPoint()
     {
+#if JINT_DEVTOOLS_NETSTANDARD
+        await using var session = await AttachedSession.CreateAsync();
+#else
         await using var session = await AttachedSession.CreateAsync(
             configureOptions: options => options.WebApi.Features |= WebApiFeatures.Timers);
+#endif
 
         await session.EnableDebuggerAsync();
         await session.Target.PostAsync(engine => engine.Execute("var n = 0; setInterval(function tick() { n = n + 1; }, 5);", "timer.js"));

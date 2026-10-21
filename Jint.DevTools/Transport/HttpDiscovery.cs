@@ -88,7 +88,11 @@ internal static class HttpDiscovery
             // Chrome answers a Blink revision here and clients only ever report it. Zero says "no engine of
             // that kind" rather than borrowing a number from a browser this is not.
             writer.WriteString("WebKit-Version", "0");
-            writer.WriteString("webSocketDebuggerUrl", server.BrowserWebSocketUrl);
+            if (server.Options.VersionAdvertisesBrowserEndpoint)
+            {
+                writer.WriteString("webSocketDebuggerUrl", server.BrowserWebSocketUrl);
+            }
+
             writer.WriteEndObject();
         }
 
@@ -134,7 +138,7 @@ internal static class HttpDiscovery
             405,
             "Method Not Allowed",
             "text/plain; charset=UTF-8",
-            string.Create(CultureInfo.InvariantCulture, $"Using unsafe HTTP verb {method} to invoke {path}. This action supports only PUT verb."))
+            FormattableString.Invariant($"Using unsafe HTTP verb {method} to invoke {path}. This action supports only PUT verb."))
         {
             Allow = "PUT",
         };
@@ -287,17 +291,13 @@ internal static class HttpDiscovery
     private static string FrontendUrl(string authority, string targetId, string type)
     {
         return string.Equals(type, "page", StringComparison.Ordinal)
-            ? string.Create(
-                CultureInfo.InvariantCulture,
-                $"devtools://devtools/bundled/inspector.html?experiments=true&ws={authority}/devtools/page/{targetId}")
-            : string.Create(
-                CultureInfo.InvariantCulture,
-                $"devtools://devtools/bundled/js_app.html?experiments=true&v8only=true&ws={authority}/devtools/page/{targetId}");
+            ? FormattableString.Invariant($"devtools://devtools/bundled/inspector.html?experiments=true&ws={authority}/devtools/page/{targetId}")
+            : FormattableString.Invariant($"devtools://devtools/bundled/js_app.html?experiments=true&v8only=true&ws={authority}/devtools/page/{targetId}");
     }
 
     private static string PageUrl(string authority, string targetId)
     {
-        return string.Create(CultureInfo.InvariantCulture, $"ws://{authority}/devtools/page/{targetId}");
+        return FormattableString.Invariant($"ws://{authority}/devtools/page/{targetId}");
     }
 
     private static string Utf8(ArrayBufferWriter<byte> buffer) => Encoding.UTF8.GetString(buffer.WrittenSpan);

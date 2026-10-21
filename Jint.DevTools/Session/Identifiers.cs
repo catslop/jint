@@ -19,6 +19,10 @@ internal static class Identifiers
     {
         var ordinal = Interlocked.Increment(ref _counter);
         var guid = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture).ToUpperInvariant();
-        return string.Create(CultureInfo.InvariantCulture, $"{guid.AsSpan(0, 24)}{ordinal:X8}");
+        // string.Create over an interpolation handler is .NET 6+, and the span Concat netstandard2.1 lacks;
+        // one 32-character identifier is not worth a third spelling per target.
+#pragma warning disable CA1845
+        return guid.Substring(0, 24) + ordinal.ToString("X8", CultureInfo.InvariantCulture);
+#pragma warning restore CA1845
     }
 }

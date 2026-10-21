@@ -285,7 +285,7 @@ public sealed class EngineTarget : DevToolsTarget, IAsyncDisposable
             return _debuggerWaitEnded?.Wait(bound) ?? true;
         }
 
-        var deadline = Environment.TickCount64 + (long) bound.TotalMilliseconds;
+        var deadline = Compat.Clock.TickCount64 + (long) bound.TotalMilliseconds;
         while (IsWaitingForDebugger)
         {
             Pump();
@@ -295,7 +295,7 @@ public sealed class EngineTarget : DevToolsTarget, IAsyncDisposable
                 break;
             }
 
-            var remaining = deadline - Environment.TickCount64;
+            var remaining = deadline - Compat.Clock.TickCount64;
             if (remaining <= 0)
             {
                 return false;
@@ -322,7 +322,7 @@ public sealed class EngineTarget : DevToolsTarget, IAsyncDisposable
 
         if (_stopping is not null)
         {
-            await _stopping.CancelAsync().ConfigureAwait(false);
+            _stopping.Cancel();
         }
 
         if (_thread is not null && _thread.IsAlive)
@@ -389,6 +389,13 @@ public sealed class EngineTarget : DevToolsTarget, IAsyncDisposable
 
     private void ThrowIfDisposed()
     {
+#if NETSTANDARD2_1
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            throw new ObjectDisposedException(GetType().FullName);
+        }
+#else
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+#endif
     }
 }

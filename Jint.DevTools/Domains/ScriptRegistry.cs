@@ -244,7 +244,20 @@ internal sealed class ScriptRegistry
     private static string Hash(string? sourceText, string url, string scriptId)
     {
         var text = sourceText ?? (url + " " + scriptId);
+#if NETSTANDARD2_1
+        using var sha256 = SHA256.Create();
+        var hash = sha256.ComputeHash(Encoding.UTF8.GetBytes(text));
+        var hex = new char[hash.Length * 2];
+        for (var i = 0; i < hash.Length; i++)
+        {
+            hex[i * 2] = "0123456789ABCDEF"[hash[i] >> 4];
+            hex[i * 2 + 1] = "0123456789ABCDEF"[hash[i] & 0xF];
+        }
+
+        return new string(hex);
+#else
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+#endif
     }
 }
 

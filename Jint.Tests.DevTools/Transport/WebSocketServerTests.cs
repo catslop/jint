@@ -51,6 +51,29 @@ public class WebSocketServerTests
         version.GetProperty("webSocketDebuggerUrl").GetString().Should().Be(server.BrowserWebSocketUrl);
     }
 
+    /// <summary>
+    /// Node's <c>/json/version</c> has no endpoint, and a Node debugger (js-debug attaching by port) that
+    /// finds one treats it as the engine. The option makes the answer Node-shaped so such a client reads
+    /// <c>/json/list</c> instead; the list is untouched.
+    /// </summary>
+    [Test]
+    public async Task VersionCanOmitTheBrowserEndpointForNodeShapedClients()
+    {
+        await using var server = new DevToolsServer(new DevToolsServerOptions { Port = 0, VersionAdvertisesBrowserEndpoint = false });
+        server.AddTarget(new EngineTarget(new Engine(), new EngineTargetOptions { Title = "node-shaped", Url = "app://node" }));
+        await server.StartAsync();
+
+        var (status, body) = await DevToolsClient.GetAsync($"http://127.0.0.1:{server.BoundPort}/json/version");
+        status.Should().Be(200);
+        using var document = JsonDocument.Parse(body);
+        document.RootElement.GetProperty("Browser").GetString().Should().StartWith("Jint/");
+        document.RootElement.TryGetProperty("webSocketDebuggerUrl", out _).Should().BeFalse();
+
+        var (_, list) = await DevToolsClient.GetAsync($"http://127.0.0.1:{server.BoundPort}/json/list");
+        using var targets = JsonDocument.Parse(list);
+        targets.RootElement.EnumerateArray().Single().GetProperty("webSocketDebuggerUrl").GetString().Should().StartWith("ws://");
+    }
+
     [Test]
     public async Task ListNamesOneEntryPerTargetWithBothUrlsAClientReads()
     {

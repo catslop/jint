@@ -1,0 +1,56 @@
+<!--
+  UnityLinker (managed code stripping) descriptor for the Jint.DevTools netstandard2.1 port.
+  Copy to Assets/link.xml (any folder under Assets/, not inside a package).
+
+  Why each entry exists:
+  - Jint, Acornima:   the engine and its parser; Jint's CLR interop and the DevTools Runtime domain look
+                      members up by name (ObjectWrapper, TypeResolver, remote-object previews).
+  - Jint.DevTools:    every protocol DTO is read/written through the source-generated ProtocolJsonContext
+                      (Jint.DevTools.Protocol.*), which is reflection-free but the generated context still
+                      names ~700 types; the console shim (Jint.DevTools.Compat.*) installs ClrFunctions.
+  - System.Text.Json and friends: the NuGet copies that ship as plugins; STJ's converters for primitives
+                      and JsonElement are reached through JsonTypeInfo tables, not source generation.
+  - System.Threading.Channels: the NuGet copy (the Unity BCL has none).
+  - System / System.Net.*: TcpListener + NetworkStream + WebSocket.CreateFromStream(isServer:true) ->
+                      ManagedWebSocket live in System.dll (unityaot); the facades System.Net.Sockets and
+                      System.Net.WebSockets only type-forward to it. Class-library assemblies get only
+                      precautionary preservation at every stripping level, hence the explicit roots.
+  - System.Core:      System.Linq.Expressions is NOT needed by Jint.DevTools itself; the commented entry is
+                      what Jint issue #671 needed if CLR interop paths (Expression.Compile) are ever hit.
+-->
+<linker>
+  <assembly fullname="Jint" preserve="all" />
+  <assembly fullname="Acornima" preserve="all" />
+  <assembly fullname="Jint.DevTools" preserve="all" />
+
+  <assembly fullname="System.Text.Json" preserve="all" ignoreIfMissing="1" />
+  <assembly fullname="System.Text.Encodings.Web" preserve="all" ignoreIfMissing="1" />
+  <assembly fullname="System.IO.Pipelines" preserve="all" ignoreIfMissing="1" />
+  <assembly fullname="Microsoft.Bcl.AsyncInterfaces" preserve="all" ignoreIfMissing="1" />
+  <assembly fullname="System.Runtime.CompilerServices.Unsafe" preserve="all" ignoreIfMissing="1" />
+  <assembly fullname="System.Threading.Channels" preserve="all" ignoreIfMissing="1" />
+
+  <assembly fullname="System">
+    <type fullname="System.Net.WebSockets*" preserve="all" />
+    <type fullname="System.Net.Sockets*" preserve="all" />
+    <type fullname="System.Net.IPAddress" preserve="all" />
+    <type fullname="System.Net.IPEndPoint" preserve="all" />
+    <type fullname="System.Net.Dns" preserve="all" />
+  </assembly>
+  <assembly fullname="System.Net.Sockets" preserve="all" ignoreIfMissing="1" />
+  <assembly fullname="System.Net.WebSockets" preserve="all" ignoreIfMissing="1" />
+  <assembly fullname="System.Net.Primitives" preserve="all" ignoreIfMissing="1" />
+
+  <assembly fullname="mscorlib">
+    <type fullname="System.Security.Cryptography.SHA1*" preserve="all" />
+    <type fullname="System.Security.Cryptography.SHA256*" preserve="all" />
+    <type fullname="System.Threading.Tasks.*" preserve="all" />
+    <type fullname="System.Threading.Channels*" preserve="all" />
+  </assembly>
+
+  <!-- Only if Expression.Compile is ever reached through Jint CLR interop (Jint issue #671):
+  <assembly fullname="System.Core">
+    <type fullname="System.Linq.Expressions*" preserve="all" />
+  </assembly>
+  -->
+</linker>

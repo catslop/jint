@@ -179,7 +179,7 @@ internal static class ProtocolMessage
     internal static string ParseErrorDetails(JsonException exception)
     {
         return exception.LineNumber is { } line && exception.BytePositionInLine is { } position
-            ? string.Create(CultureInfo.InvariantCulture, $"line {line}, position {position}")
+            ? FormattableString.Invariant($"line {line}, position {position}")
             : exception.Message;
     }
 }

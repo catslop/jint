@@ -88,7 +88,7 @@ public sealed class DevToolsServer : IAsyncDisposable
                 Throw.InvalidOperation("The server has no address until it is started.");
             }
 
-            return string.Create(CultureInfo.InvariantCulture, $"ws://{Authority}/devtools/browser/{BrowserId}");
+            return FormattableString.Invariant($"ws://{Authority}/devtools/browser/{BrowserId}");
         }
     }
 
@@ -108,7 +108,7 @@ public sealed class DevToolsServer : IAsyncDisposable
                 Throw.InvalidOperation("The server has no address until it is started.");
             }
 
-            return string.Create(CultureInfo.InvariantCulture, $"http://{Authority}");
+            return FormattableString.Invariant($"http://{Authority}");
         }
     }
 
@@ -154,7 +154,7 @@ public sealed class DevToolsServer : IAsyncDisposable
     internal GetVersionResponse Version { get; }
 
     /// <summary>Gets the host and port a discovery document names, which is only valid once started.</summary>
-    internal string Authority => string.Create(CultureInfo.InvariantCulture, $"{Options.Host}:{BoundPort}");
+    internal string Authority => FormattableString.Invariant($"{Options.Host}:{BoundPort}");
 
     /// <summary>Starts listening.</summary>
     /// <exception cref="InvalidOperationException">The server is already started.</exception>
@@ -457,6 +457,13 @@ public sealed class DevToolsServer : IAsyncDisposable
 
     private void ThrowIfDisposed()
     {
+#if NETSTANDARD2_1
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            throw new ObjectDisposedException(GetType().FullName);
+        }
+#else
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+#endif
     }
 }

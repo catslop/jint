@@ -324,8 +324,12 @@ public class PuppeteerSharpTests
         await using var target = new EngineTarget(
             new Engine(options =>
             {
+#if JINT_DEVTOOLS_NETSTANDARD
+                options.UseDevTools(devTools => devTools.Console = true);
+#else
                 options.WebApi.Features |= WebApiFeatures.Console;
                 options.UseDevTools();
+#endif
             }),
             new EngineTargetOptions { Url = "jint://console", ThreadMode = ThreadMode.LibraryOwned });
 

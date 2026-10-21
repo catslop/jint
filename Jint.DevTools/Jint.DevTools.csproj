@@ -3,10 +3,10 @@
   <PropertyGroup>
     <NeutralLanguage>en-US</NeutralLanguage>
 
-    <!-- The whole package is net10.0+: this
+    <!-- The whole package is net10.0+ (plus netstandard2.1 for AOT hosts (for example Unity IL2CPP), see NETSTANDARD21-PORT.md): this
          is host surface built on the modern BCL (System.Text.Json source generation, ValueTask, spans),
          not engine surface a netstandard consumer resolves. -->
-    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <TargetFrameworks>net10.0;net11.0;netstandard2.1</TargetFrameworks>
 
     <AssemblyOriginatorKeyFile>..\Jint\Jint.snk</AssemblyOriginatorKeyFile>
     <SignAssembly>true</SignAssembly>
@@ -42,6 +42,16 @@
     -->
     <IsAotCompatible Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net7.0'))">true</IsAotCompatible>
   </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.1'">
+    <!-- netstandard2.1 leg (AOT hosts such as Unity IL2CPP): the BCL there has neither System.Text.Json nor
+         System.Threading.Channels, so both ride in from NuGet. The STJ source generator is shipped
+         inside the System.Text.Json package and runs for netstandard targets too. -->
+    <PackageReference Include="System.Text.Json" />
+    <PackageReference Include="System.Threading.Channels" />
+    <!-- Extension-method backfills (Task.WaitAsync, CancellationTokenSource.CancelAsync, ...). -->
+    <Using Include="Jint.DevTools.Compat" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- The package README NuGet shows. -->

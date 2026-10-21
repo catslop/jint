@@ -17,8 +17,25 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <!--
+    UseNetStandardBuild=true makes this suite consume the netstandard2.1 asset of Jint.DevTools (and, through
+    it, the netstandard2.1 Jint.dll) while still running on net10.0/net11.0 - i.e. it tests the very DLLs an
+    AOT host (for example a Unity player) loads rather than the net10.0 asset. JINT_DEVTOOLS_NETSTANDARD gates the handful of tests
+    that reach Jint's web APIs, which only the net10.0+ Jint.dll has.
+
+      dotnet test - -project Jint.Tests.DevTools/Jint.Tests.DevTools.csproj -c Release -f net10.0 -p:UseNetStandardBuild=true
+  -->
+  <PropertyGroup Condition="'$(UseNetStandardBuild)' == 'true'">
+    <DefineConstants>$(DefineConstants);JINT_DEVTOOLS_NETSTANDARD</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(UseNetStandardBuild)' == 'true'">
+    <ProjectReference Include="..\Jint.DevTools\Jint.DevTools.csproj" SetTargetFramework="TargetFramework=netstandard2.1" />
+    <ProjectReference Include="..\Jint\Jint.csproj" SetTargetFramework="TargetFramework=netstandard2.1" />
+  </ItemGroup>
+
   <ItemGroup>
-    <ProjectReference Include="..\Jint.DevTools\Jint.DevTools.csproj" />
+    <ProjectReference Include="..\Jint.DevTools\Jint.DevTools.csproj" Condition="'$(UseNetStandardBuild)' != 'true'" />
     <!--
       The emitter, referenced as a library so GeneratedProtocolIsCurrentTests can run it in memory against
       the vendored JSON and diff its output with what is checked in. That is the whole reason the generator
@@ -64,7 +81,9 @@
     when it fails, this becomes a baseline per target framework.
   -->
   <PropertyGroup>
-    <RunsPublicApiBaselines Condition="'$(TargetFramework)' == 'net10.0'">true</RunsPublicApiBaselines>
+    <!-- Not on the netstandard2.1 leg (UseNetStandardBuild): the baseline is the net10.0+ assets' surface, and the
+         ns2.1 asset adds the Jint.WebApi console mirror and two DevToolsEngineOptions members (NETSTANDARD21-PORT.md). -->
+    <RunsPublicApiBaselines Condition="'$(TargetFramework)' == 'net10.0' and '$(UseNetStandardBuild)' != 'true'">true</RunsPublicApiBaselines>
     <DefineConstants Condition="'$(RunsPublicApiBaselines)' == 'true'">$(DefineConstants);PUBLIC_API_BASELINES</DefineConstants>
   </PropertyGroup>
 

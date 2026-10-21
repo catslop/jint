@@ -74,7 +74,11 @@ internal sealed class TargetRuntime : IDisposable
         // page's (BrowserEngineFactory installs the same sink on every document), which is what installed the
         // sink this binds to. An engine built without it is attachable and evaluable and says
         // nothing about what its scripts logged, which is stated rather than silently half-true.
+#if NETSTANDARD2_1
+        _console = Compat.NetStandardConsole.Find(engine)?.Sink;
+#else
         _console = engine.Options.WebApi.Console.Sink as DevToolsConsoleSink;
+#endif
         if (_console?.TryBind(target, engine) == false)
         {
             // A second engine built from one Options instance. The first runtime speaks for that sink; this

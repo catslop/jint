@@ -142,6 +142,21 @@ public sealed class DevToolsServerOptions
     public bool CloseIsDisconnect { get; set; } = true;
 
     /// <summary>
+    /// Gets or sets whether <c>/json/version</c> carries <c>webSocketDebuggerUrl</c>, the browser endpoint.
+    /// Defaults to <see langword="true"/>, which is what Chrome answers and what Puppeteer's
+    /// <c>BrowserURL</c> connects to.
+    /// </summary>
+    /// <remarks>
+    /// Node answers <c>/json/version</c> without it, and a client written for Node — VS Code's js-debug
+    /// in a <c>"type": "node", "request": "attach"</c> configuration with <c>address</c>/<c>port</c> — reads
+    /// a browser endpoint there as <i>the</i> engine to debug, sends it <c>Runtime.enable</c> and
+    /// <c>Debugger.enable</c>, and gives up when a browser session answers <c>-32601</c>. Set this to
+    /// <see langword="false"/> for a host whose clients are Node debuggers: they then fall back to
+    /// <c>/json/list</c> and attach to the engine target the way they attach to a Node process.
+    /// </remarks>
+    public bool VersionAdvertisesBrowserEndpoint { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets what builds an engine for <c>Target.createTarget</c> and <c>PUT /json/new</c>, or
     /// <see langword="null"/> to refuse both.
     /// </summary>

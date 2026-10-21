@@ -295,8 +295,16 @@ public class ConsoleSessionTests
 
         await using var session = await AttachedSession.CreateAsync(configureOptions: options =>
         {
+#if JINT_DEVTOOLS_NETSTANDARD
+            options.UseDevTools(devTools =>
+            {
+                devTools.Console = true;
+                devTools.ConsoleSink = recorded;
+            });
+#else
             options.WebApi.Features |= WebApiFeatures.Console;
             options.WebApi.Console.Sink = recorded;
+#endif
         });
 
         await session.ResultAsync("Runtime.enable");
@@ -340,7 +348,11 @@ public class ConsoleSessionTests
     }
 
     private static Task<AttachedSession> ConsoleSessionAsync()
+#if JINT_DEVTOOLS_NETSTANDARD
+        => AttachedSession.CreateAsync(configureOptions: options => options.UseDevTools(devTools => devTools.Console = true));
+#else
         => AttachedSession.CreateAsync(configureOptions: options => options.WebApi.Features |= WebApiFeatures.Console);
+#endif
 
     /// <summary>A host's own sink, which the wrapper must keep feeding in both of its overloads.</summary>
     private sealed class RecordingSink : ConsoleSink

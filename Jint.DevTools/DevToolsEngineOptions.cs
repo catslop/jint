@@ -20,6 +20,22 @@ public sealed class DevToolsEngineOptions
     /// <see cref="DevToolsOptionsExtensions.UseDevTools"/> sets costs a session that never attaches nothing.
     /// </remarks>
     public bool Coverage { get; set; }
+
+#if NETSTANDARD2_1
+    /// <summary>
+    /// Whether to install a <c>console</c> global on the engine. netstandard2.1 asset only: on net8.0+ the
+    /// console is Jint's own (<c>Options.WebApi.Features |= WebApiFeatures.Console</c>) and this package
+    /// only wraps its sink; the netstandard2.1 Jint.dll has no web APIs, so the package brings a small
+    /// WHATWG console of its own and this is the switch for it. Off by default, like Jint's.
+    /// </summary>
+    public bool Console { get; set; }
+
+    /// <summary>
+    /// Where console output goes besides the attached client, the way <c>Options.WebApi.Console.Sink</c>
+    /// is on net8.0+. netstandard2.1 asset only. <see langword="null"/> discards it.
+    /// </summary>
+    public Jint.WebApi.ConsoleSink? ConsoleSink { get; set; }
+#endif
 }
 
 /// <summary>
@@ -45,7 +61,7 @@ public static class DevToolsOptionsExtensions
     /// It also wraps <c>Options.WebApi.Console.Sink</c>, so that what a script logs reaches an
     /// attached client as <c>Runtime.consoleAPICalled</c>. <b>The host's own sink keeps everything it was
     /// getting</b> — the wrapper forwards both overloads before it does anything else — and an engine that
-    /// never enabled <see cref="WebApiFeatures.Console"/> has no <c>console</c> to log through, so
+    /// never enabled <c>WebApiFeatures.Console</c> has no <c>console</c> to log through, so
     /// this costs it nothing. <b>Call it per engine.</b> The wrapper speaks for the first engine a target is
     /// built over, because the engine reads its sink out of <see cref="Options"/> on every emit and the
     /// record carries no engine; two engines built from one <see cref="Options"/> instance therefore report
@@ -90,10 +106,21 @@ public static class DevToolsOptionsExtensions
 
         // Wrapped rather than replaced, and idempotent: calling UseDevTools twice on one Options must not
         // build a chain of wrappers each forwarding to the last.
+#if NETSTANDARD2_1
+        // No Jint.WebApi on this leg (see Compat/NetStandard/). The sink is created once per Options and
+        // captured by the configuration callback, so two engines built from one Options share it exactly as
+        // they share Jint's sink on net8.0, and TargetRuntime finds it on the console object it installs.
+        if (devTools.Console)
+        {
+            var sink = new DevToolsConsoleSink(devTools.ConsoleSink);
+            options.Configure(engine => Compat.NetStandardConsole.Install(engine, sink));
+        }
+#else
         if (options.WebApi.Console.Sink is not DevToolsConsoleSink)
         {
             options.WebApi.Console.Sink = new DevToolsConsoleSink(options.WebApi.Console.Sink);
         }
+#endif
 
         if (devTools.Coverage)
         {

@@ -404,7 +404,7 @@ internal sealed partial class DebuggerDomain
         {
             EmitDetached(DebuggerEvents.Paused(Paused(serial, in cause)));
 
-            var deadline = Environment.TickCount64 + (long) Bound(_target.PauseTimeout).TotalMilliseconds;
+            var deadline = Compat.Clock.TickCount64 + (long) Bound(_target.PauseTimeout).TotalMilliseconds;
             var token = _target.StoppingToken;
 
             while (true)
@@ -425,7 +425,7 @@ internal sealed partial class DebuggerDomain
                     return StepMode.None;
                 }
 
-                var remaining = deadline - Environment.TickCount64;
+                var remaining = deadline - Compat.Clock.TickCount64;
                 if (remaining <= 0)
                 {
                     ReportTimedOut();
@@ -451,8 +451,7 @@ internal sealed partial class DebuggerDomain
     private void ReportTimedOut()
     {
         _log.Report(
-            string.Create(
-                CultureInfo.InvariantCulture,
+            FormattableString.Invariant(
                 $"The debugger resumed after {_target.PauseTimeout.TotalSeconds:0.###} seconds without a resume or step command. Raise DevToolsServerOptions.PauseTimeout for longer pauses."),
             url: null,
             line: 0);
@@ -521,7 +520,7 @@ internal sealed partial class DebuggerDomain
 
         return new ProtocolCallFrame
         {
-            CallFrameId = string.Create(CultureInfo.InvariantCulture, $"{serial}.{index}"),
+            CallFrameId = FormattableString.Invariant($"{serial}.{index}"),
             FunctionName = FunctionName(frame.FunctionName),
             FunctionLocation = FunctionLocation(frame),
             Location = At(script, location.Start.Line, location.Start.Column),

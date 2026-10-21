@@ -5,7 +5,7 @@ namespace Jint.DevTools;
 
 /// <summary>
 /// Raises the protocol's failures, in the shape <c>Jint/Runtime/Throw.cs</c> established: every helper is
-/// <see cref="DoesNotReturnAttribute"/>, so the paths that do not fail stay allocation-free and a caller
+/// <c>[DoesNotReturn]</c>, so the paths that do not fail stay allocation-free and a caller
 /// needing a value can write <c>Throw.MethodNotFound&lt;T&gt;(…)</c> as its whole body.
 /// </summary>
 internal static class Throw

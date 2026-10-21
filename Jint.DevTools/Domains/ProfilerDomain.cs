@@ -194,7 +194,7 @@ internal sealed partial class ProfilerDomain : ProfilerDomainBase, ITargetObserv
     protected override ValueTask<EmptyResult> SetSamplingIntervalAsync(SetSamplingIntervalRequest parameters, CommandContext context)
     {
         // The protocol's unit is microseconds, and a client that sends zero means "as fast as you can".
-        _interval = parameters.Interval > 0 ? TimeSpan.FromTicks(parameters.Interval * TimeSpan.TicksPerMicrosecond) : TimeSpan.Zero;
+        _interval = parameters.Interval > 0 ? TimeSpan.FromTicks(parameters.Interval * Compat.Clock.TicksPerMicrosecond) : TimeSpan.Zero;
         return new ValueTask<EmptyResult>(EmptyResult.Instance);
     }
 

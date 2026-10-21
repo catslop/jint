@@ -476,9 +476,8 @@ internal sealed partial class DebuggerDomain
         return Throw.ServerError<BreakpointSelector>("Either url or urlRegex must be specified.");
     }
 
-    private static string Identifier(int kind, int line, int column, string selector) => string.Create(
-        CultureInfo.InvariantCulture,
-        $"{kind}:{line}:{column}:{selector}");
+    private static string Identifier(int kind, int line, int column, string selector) =>
+        FormattableString.Invariant($"{kind}:{line}:{column}:{selector}");
 
     /// <summary>Which of the protocol's break-location types a step location is, if any.</summary>
     /// <remarks>

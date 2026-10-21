@@ -84,6 +84,16 @@ public class PublicApiTest
                 var trimmed = text.TrimStart();
                 if (trimmed.StartsWith("#if", StringComparison.Ordinal) || trimmed.StartsWith("#elif", StringComparison.Ordinal))
                 {
+                    // The netstandard2.1 leg (AOT hosts such as Unity IL2CPP) is the one sanctioned exception: it is not a
+                    // package asset of its own but a precompiled DLL for a BCL that lacks Jint's web APIs
+                    // and a dozen .NET 5+ members, and gating on NETSTANDARD2_1 is how the net8.0/net10.0
+                    // assets stay byte-for-byte what they were. Nothing it adds is reachable from those
+                    // two, so the one baseline still covers both of them.
+                    if (trimmed.Contains("NETSTANDARD2_1", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
                     gated.Add($"  {relative}:{line}: {trimmed}");
                 }
             }
