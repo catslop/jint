@@ -317,4 +317,66 @@ public class DebuggerScriptTests
         var error = await session.ErrorAsync("Debugger.setPauseOnExceptions", """{"state":"sometimes"}""");
         error.GetProperty("message").GetString().Should().Be("Unknown pause on exceptions mode: sometimes");
     }
+
+    /// <summary>
+    /// A script that names its source map in a <c>//# sourceMappingURL=</c> line is announced with it, as V8
+    /// does; the last such line wins, it may sit inside more code (a module runner's wrapper), and text that
+    /// only mentions the words is not one.
+    /// </summary>
+    [TestCase("var a = 1;\n//# sourceMappingURL=a.js.map", "a.js.map")]
+    [TestCase("(function () {\nvar a = 1;\n//# sourceMappingURL=0f.map\n})()", "0f.map")]
+    [TestCase("var a = 1;\n//# sourceMappingURL=old.map\n  //@ sourceMappingURL=new.map", "new.map")]
+    [TestCase(@"var re = /\/\/[@#]\s*sourceMappingURL=([^\s'""]+)/;", null)]
+    [TestCase("var s = '//# sourceMappingURL=x.map';", null)]
+    [TestCase("var a = 1;", null)]
+    public async Task AScriptsSourceMappingUrlIsAnnounced(string source, string? expected)
+    {
+        await using var session = await AttachedSession.CreateAsync();
+
+        await session.Target.PostAsync(engine => engine.Execute(source, "main.js"));
+        await session.EnableDebuggerAsync();
+
+        var parsed = await session.EventAsync("Debugger.scriptParsed");
+        if (expected is null)
+        {
+            (parsed.TryGetProperty("sourceMapURL", out var none) && none.ValueKind == JsonValueKind.String).Should().BeFalse();
+        }
+        else
+        {
+            parsed.GetProperty("sourceMapURL").GetString().Should().Be(expected);
+        }
+    }
+
+    /// <summary>
+    /// A host whose maps are not where the script says answers them through the target's resolver: what it
+    /// returns is announced, and null announces none. Scripts that name no map are never asked about.
+    /// </summary>
+    [Test]
+    public async Task TheResolverDecidesWhatASourceMapIsAnnouncedAs()
+    {
+        var asked = new List<string>();
+        var options = new EngineTargetOptions
+        {
+            SourceMapUrlResolver = (url, named) =>
+            {
+                asked.Add(url + " " + named);
+                return named == "known.map" ? "data:application/json;base64,e30=" : null;
+            },
+        };
+        await using var session = await AttachedSession.CreateAsync(options: options);
+
+        await session.Target.PostAsync(engine =>
+        {
+            engine.Execute("var a = 1;\n//# sourceMappingURL=known.map", "known.js");
+            engine.Execute("var b = 1;\n//# sourceMappingURL=unknown.map", "unknown.js");
+            engine.Execute("var c = 1;", "plain.js");
+        });
+        await session.EnableDebuggerAsync();
+
+        var known = await session.EventAsync("Debugger.scriptParsed", 0);
+        var unknown = await session.EventAsync("Debugger.scriptParsed", 1);
+        known.GetProperty("sourceMapURL").GetString().Should().Be("data:application/json;base64,e30=");
+        (unknown.TryGetProperty("sourceMapURL", out var none) && none.ValueKind == JsonValueKind.String).Should().BeFalse();
+        asked.Should().Equal("known.js known.map", "unknown.js unknown.map");
+    }
 }

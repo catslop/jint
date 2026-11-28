@@ -74,6 +74,7 @@ public sealed class EngineTarget : DevToolsTarget, IAsyncDisposable
 
         Engine = engine;
         ThreadMode = options.ThreadMode;
+        SourceMapUrlResolver = options.SourceMapUrlResolver;
         InstallRuntime(engine);
 
         if (options.WaitForDebuggerOnStart)

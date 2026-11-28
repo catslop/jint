@@ -101,6 +101,9 @@ public abstract class DevToolsTarget : ICommandGateway
     /// <summary>Gets what names a value this package does not recognize, or <see langword="null"/>.</summary>
     internal RemoteObjectDescriber? Describer { get; }
 
+    /// <summary>Gets what a script's <c>//# sourceMappingURL=</c> is announced as; see <see cref="EngineTargetOptions.SourceMapUrlResolver"/>.</summary>
+    internal Func<string, string, string?>? SourceMapUrlResolver { get; set; }
+
     /// <summary>Gets the global functions <c>Runtime.addBinding</c> installed, and who hears them.</summary>
     /// <remarks>
     /// <b>On the target, so that a binding survives a navigation.</b> A client installs one and then expects

@@ -42,6 +42,20 @@ public sealed class EngineTargetOptions
     public bool WaitForDebuggerOnStart { get; set; }
 
     /// <summary>
+    /// Gets or sets what a script's source map is announced as, or <see langword="null"/> to announce the
+    /// script's own <c>//# sourceMappingURL=</c> comment as written.
+    /// </summary>
+    /// <remarks>
+    /// Called with the script's URL and the URL its last <c>//# sourceMappingURL=</c> line names (a script
+    /// with no such line is never asked about); it answers the <c>sourceMapURL</c> of
+    /// <c>Debugger.scriptParsed</c>, for example a <c>data:</c> URL of a map the host found by that name, or
+    /// <see langword="null"/> to announce none. A host whose maps are not where the script says they are
+    /// (not shipped with it, kept by the developer) answers them through this. It runs on the engine thread
+    /// while the script is being parsed, and once more for every <c>Debugger.enable</c> that replays it.
+    /// </remarks>
+    public Func<string, string, string?>? SourceMapUrlResolver { get; set; }
+
+    /// <summary>
     /// Gets or sets what names a value the protocol has a vocabulary for and this package does not
     /// recognize, or <see langword="null"/> for none.
     /// </summary>

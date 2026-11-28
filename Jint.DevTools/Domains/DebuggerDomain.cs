@@ -383,7 +383,30 @@ internal sealed partial class DebuggerDomain : DebuggerDomainBase, ITargetObserv
         Length = script.Length,
         ScriptLanguage = ScriptLanguageValues.JavaScript,
         EmbedderName = string.IsNullOrEmpty(script.Url) ? null : script.Url,
+        SourceMapURL = SourceMapUrl(script),
     };
+
+    /// <summary>
+    /// The <c>sourceMapURL</c> to announce: the URL the script's last <c>//# sourceMappingURL=</c> line names,
+    /// passed through the target's resolver when it has one; <see langword="null"/> for none.
+    /// </summary>
+    private string? SourceMapUrl(RegisteredScript script)
+    {
+        if (_target.Runtime.Scripts is not { } scripts || !scripts.TryGetSourceText(script, out var text) ||
+            SourceMappingUrl.Find(text) is not { } named)
+        {
+            return null;
+        }
+
+        var resolver = _target.SourceMapUrlResolver;
+        if (resolver is null)
+        {
+            return named;
+        }
+
+        var resolved = resolver(script.Url, named);
+        return string.IsNullOrEmpty(resolved) ? null : resolved;
+    }
 
     /// <summary>Undoes everything <c>enable</c> did, in the order that leaves the engine running.</summary>
     private void Teardown()
