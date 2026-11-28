@@ -63,6 +63,7 @@ namespace Jint.DevTools
     public sealed class EngineTargetOptions
     {
         public EngineTargetOptions() { }
+        public System.Func<string, string, string?>? SourceMapUrlResolver { get; set; }
         public Jint.DevTools.ThreadMode ThreadMode { get; set; }
         public string Title { get; set; }
         public string Url { get; set; }
