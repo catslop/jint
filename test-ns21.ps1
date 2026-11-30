@@ -12,4 +12,9 @@ if ($SdkRoot) {
 $repo = Split-Path -Parent $MyInvocation.MyCommand.Path
 $args = @("test", "--project", "$repo\Jint.Tests.DevTools\Jint.Tests.DevTools.csproj", "-c", "Release", "-f", "net10.0", "-p:UseNetStandardBuild=true")
 if ($Filter) { $args += @("--filter", $Filter) }
-& dotnet @args 2>&1 | Tee-Object -FilePath "$repo\artifacts\test-ns21.log"
+# From this folder, whatever the caller's: its global.json picks the SDK line and the Microsoft.Testing.Platform runner that
+# `--project` belongs to. Run from elsewhere, `dotnet test` falls back to VSTest, which rejects `--project` (MSB1001) and which
+# the .NET 10 SDK no longer runs (2026-11-30).
+New-Item -ItemType Directory -Force "$repo\artifacts" | Out-Null
+Push-Location $repo
+try { & dotnet @args 2>&1 | Tee-Object -FilePath "$repo\artifacts\test-ns21.log" } finally { Pop-Location }
