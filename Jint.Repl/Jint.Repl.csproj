@@ -14,4 +14,9 @@
     <ProjectReference Include="..\Jint.DevTools\Jint.DevTools.csproj" />
     <TrimmerRootAssembly Include="Jint" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- NU1903 on Microsoft.DotNet.ILCompiler 10.0.13, which PublishAot adds at the SDK's own version (not an explicit
+         reference). The fix needs a newer SDK. This is a dev tool (the REPL), not shipped. -->
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-p3jp-9v83-76w9" />
+  </ItemGroup>
 </Project>
