@@ -53,6 +53,7 @@ a per-frame update), calls its `tick()` every 200 ms and serves CDP on `127.0.0.
   announced as written.
 - The WebSocket server's accept loop ends only when the server stops: a failed accept (for example `WSAENOBUFS` under
   memory pressure) is reported at most every 10 s, waited out for 0.5 s and retried.
+  `DevToolsServerOptions.OnError` (`Action<string>?`, default `null` = `Trace.TraceError`) receives those reports.
 - Jint core, `DebugHandler.Pause`: a `PauseType.Skip` point returns at once when nothing is subscribed to `Skip`. Before,
   a `DebugInformation` was built and dropped once per statement whenever a debugger was attached. Listeners see no change
   (Jint.DevTools subscribes to `Skip` only while a pause request is armed). Measured with the debugger on: 16 to 35 % less

@@ -165,7 +165,23 @@ internal sealed class WebSocketServerTransport : IAsyncDisposable
             }
 
             reported = DateTime.UtcNow;
-            Trace.TraceError("Jint.DevTools: " + what + ", accepting again in 0.5 s: " + exception);
+            var message = "Jint.DevTools: " + what + ", accepting again in 0.5 s: " + exception;
+            try
+            {
+                if (_server.Options.OnError is { } onError)
+                {
+                    onError(message);
+                }
+                else
+                {
+                    Trace.TraceError(message);
+                }
+            }
+#pragma warning disable CA1031 // a report that fails must not end the accept loop it is reporting on
+            catch (Exception)
+#pragma warning restore CA1031
+            {
+            }
         }
 
         while (!cancellationToken.IsCancellationRequested)

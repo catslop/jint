@@ -167,4 +167,16 @@ public sealed class DevToolsServerOptions
     /// pretence that a client's <c>newPage</c> worked.
     /// </remarks>
     public Func<Engine>? EngineFactory { get; set; }
+
+    /// <summary>
+    /// Gets or sets where the server reports a failure that costs one connection but not the server, or
+    /// <see langword="null"/> to report through <see cref="System.Diagnostics.Trace.TraceError(string)"/>.
+    /// </summary>
+    /// <remarks>
+    /// Today that is a failed accept (for instance <c>WSAENOBUFS</c> under memory pressure) or a connection
+    /// that could not be started: the accept loop waits half a second and accepts again, and reports it at
+    /// most every ten seconds. The text names the failure and carries the exception with its stack. It is
+    /// called on a transport thread, so it must not touch an engine, and an exception it throws is ignored.
+    /// </remarks>
+    public Action<string>? OnError { get; set; }
 }

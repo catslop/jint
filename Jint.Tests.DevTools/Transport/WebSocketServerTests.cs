@@ -447,13 +447,15 @@ public class WebSocketServerTests
 
         try
         {
-            await using var server = await StartedAsync();
+            string? reported = null;
+            await using var server = await StartedAsync(new DevToolsServerOptions { OnError = message => reported = message });
 
             // The failure is waited out for half a second, then the client is accepted and served.
             var (status, _) = await DevToolsClient.GetAsync($"http://127.0.0.1:{server.BoundPort}/json/version");
 
             status.Should().Be(200);
             failures.Should().BeGreaterThan(1);
+            reported.Should().Contain("NoBufferSpaceAvailable").And.Contain(nameof(SocketException)).And.Contain("   at ");
         }
         finally
         {

@@ -34,6 +34,7 @@ namespace Jint.DevTools
         public System.Func<Jint.Engine>? EngineFactory { get; set; }
         public string Host { get; set; }
         public int MaxMessageBytes { get; set; }
+        public System.Action<string>? OnError { get; set; }
         public System.TimeSpan PauseTimeout { get; set; }
         public int Port { get; set; }
         public string? Product { get; set; }

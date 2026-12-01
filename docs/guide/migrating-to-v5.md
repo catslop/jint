@@ -10987,6 +10987,13 @@ for `serve`, `fetch`, `eval` and `mcp`. `BrowserOptions.ConfigureContext` config
 protocol-created contexts; callbacks run on the creating caller's thread after supplied options.
 `BrowserAgentOptions.HttpCache` configures the MCP session's context.
 
+### 5.42 `DevToolsServerOptions.OnError` reports what the accept loop survives
+
+The accept loop no longer ends when one accept fails (for instance `WSAENOBUFS` under memory pressure) or a
+connection cannot be started: it waits half a second and accepts again, so the port is never left bound with
+nobody listening. `OnError` receives the report, with the exception's stack, at most every ten seconds; left
+`null` it goes to `Trace.TraceError`. Additive: no existing member changed.
+
 ## 6. AOT and trimming
 
 Jint 4.16 asserted Native AOT compatibility with the `IsAotCompatible` property and nothing else. In
