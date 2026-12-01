@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
@@ -128,15 +129,51 @@ internal sealed class WebSocketServerTransport : IAsyncDisposable
             : throw new InvalidOperationException($"'{host}' does not resolve to an address to listen on.");
     }
 
+    /// <summary>
+    /// Raised before each accept; a test throws from it to stand in for an accept the operating system failed.
+    /// </summary>
+    internal static Action? BeforeAccept;
+
+    /// <summary>How long the loop waits after a failed accept or a connection it could not start.</summary>
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>The least time between two reports of a failure, so a machine that keeps failing is not flooded.</summary>
+    private static readonly TimeSpan ReportInterval = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// Accepts until the transport is stopping. A failed accept, or a connection that could not be started, costs
+    /// that one connection and never the loop.
+    /// </summary>
+    /// <remarks>
+    /// The loop used to return on any <see cref="SocketException"/>, which is also what an accept answers under
+    /// memory pressure (<c>WSAENOBUFS</c>, or a thread that cannot be created). It then ended for good with the
+    /// port still bound, and every later client connected to a listener nobody accepted from. It now returns only
+    /// when <see cref="DisposeAsync"/> has cancelled it or stopped the listener; anything else is reported (at
+    /// most every <see cref="ReportInterval"/>, with the stack), waited out for <see cref="RetryDelay"/>, and
+    /// accepted again.
+    /// </remarks>
     private async Task AcceptAsync(CancellationToken cancellationToken)
     {
         var listener = _listener!;
+        var reported = DateTime.MinValue;
+
+        void Report(string what, Exception exception)
+        {
+            if (DateTime.UtcNow - reported < ReportInterval)
+            {
+                return;
+            }
+
+            reported = DateTime.UtcNow;
+            Trace.TraceError("Jint.DevTools: " + what + ", accepting again in 0.5 s: " + exception);
+        }
 
         while (!cancellationToken.IsCancellationRequested)
         {
             TcpClient client;
             try
             {
+                BeforeAccept?.Invoke();
 #if NETSTANDARD2_1
                 // No cancellable overload here; DisposeAsync cancels and then stops the listener, which
                 // faults the pending accept with an ObjectDisposedException/SocketException caught below.
@@ -149,22 +186,66 @@ internal sealed class WebSocketServerTransport : IAsyncDisposable
             {
                 return;
             }
-            catch (SocketException)
-            {
-                return;
-            }
             catch (ObjectDisposedException)
             {
                 return;
             }
-
-            var connection = Task.Run(() => ServeAsync(client, cancellationToken), CancellationToken.None);
-
-            lock (_connections)
+            catch (InvalidOperationException)
             {
-                _connections.RemoveAll(static task => task.IsCompleted);
-                _connections.Add(connection);
+                // The listener was stopped.
+                return;
             }
+            catch (SocketException exception)
+            {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                Report("accept failed (" + exception.SocketErrorCode + ")", exception);
+                if (!await DelayAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    return;
+                }
+
+                continue;
+            }
+
+            try
+            {
+                var connection = Task.Run(() => ServeAsync(client, cancellationToken), CancellationToken.None);
+
+                lock (_connections)
+                {
+                    _connections.RemoveAll(static task => task.IsCompleted);
+                    _connections.Add(connection);
+                }
+            }
+#pragma warning disable CA1031 // a connection that cannot be started must not end the accept loop
+            catch (Exception exception)
+#pragma warning restore CA1031
+            {
+                client.Dispose();
+                Report("a connection could not be started and was closed", exception);
+                if (!await DelayAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    return;
+                }
+            }
+        }
+    }
+
+    /// <summary>Waits <see cref="RetryDelay"/>; false when the transport began stopping meanwhile.</summary>
+    private static async Task<bool> DelayAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(RetryDelay, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
         }
     }
 

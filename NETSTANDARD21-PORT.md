@@ -51,6 +51,8 @@ a per-frame update), calls its `tick()` every 200 ms and serves CDP on `127.0.0.
   script's last `//# sourceMappingURL=` (or `//@`) comment, as V8 does. The resolver, given the script's URL and the URL the
   comment names, answers what to announce (a `data:` URL, another URL) or null for none; without a resolver the comment is
   announced as written.
+- The WebSocket server's accept loop ends only when the server stops: a failed accept (for example `WSAENOBUFS` under
+  memory pressure) is reported at most every 10 s, waited out for 0.5 s and retried.
 - Jint core, `DebugHandler.Pause`: a `PauseType.Skip` point returns at once when nothing is subscribed to `Skip`. Before,
   a `DebugInformation` was built and dropped once per statement whenever a debugger was attached. Listeners see no change
   (Jint.DevTools subscribes to `Skip` only while a pause request is armed). Measured with the debugger on: 16 to 35 % less

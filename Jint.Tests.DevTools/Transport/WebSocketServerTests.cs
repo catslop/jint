@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Text.Json;
 using Jint.DevTools;
@@ -424,6 +425,40 @@ public class WebSocketServerTests
         server.Start();
         server.BoundPort.Should().BeGreaterThan(0);
         Assert.Throws<InvalidOperationException>(() => server.Start());
+    }
+
+    /// <summary>
+    /// An accept the operating system fails (under memory pressure: <c>WSAENOBUFS</c>, a thread that cannot be
+    /// created) costs that accept, not the listener: the loop used to return on any <see cref="SocketException"/>
+    /// and left the port bound with nobody accepting, so every later client hung.
+    /// </summary>
+    [Test]
+    public async Task AFailedAcceptDoesNotEndTheAcceptLoop()
+    {
+        var failures = 0;
+        WebSocketServerTransport.BeforeAccept = () =>
+        {
+            // The loop's first pass, before any client exists: one failure, then accepts proceed.
+            if (Interlocked.Increment(ref failures) == 1)
+            {
+                throw new SocketException((int) SocketError.NoBufferSpaceAvailable);
+            }
+        };
+
+        try
+        {
+            await using var server = await StartedAsync();
+
+            // The failure is waited out for half a second, then the client is accepted and served.
+            var (status, _) = await DevToolsClient.GetAsync($"http://127.0.0.1:{server.BoundPort}/json/version");
+
+            status.Should().Be(200);
+            failures.Should().BeGreaterThan(1);
+        }
+        finally
+        {
+            WebSocketServerTransport.BeforeAccept = null;
+        }
     }
 
     private static async Task<DevToolsServer> StartedAsync(DevToolsServerOptions? options = null)
