@@ -17,6 +17,7 @@ In Jint core the only change is one early return in `DebugHandler.Pause` (see be
 `-SdkRoot` can name a dotnet root that is not installed; no `dotnet.exe` there, or no `dotnet` at all, is an error.
 `test-ns21.ps1` and `run-nshost.ps1` set `DOTNET_ROLL_FORWARD=Major` when unset, so a root with only the 11.0 runtime runs
 `Jint.Repl` (net10.0, started by two tests) and NsHost (net8.0).
+`test-ns21.ps1` restores before it tests, names the dotnet it uses in the first log line, and fails when no test ran.
 
 `samples/NsHost` is a net8.0 console on the netstandard2.1 DLLs: it pumps a script in `ThreadMode.HostOwned` (the shape of
 a per-frame update), calls its `tick()` every 200 ms and serves CDP on `127.0.0.1:<port>`.
