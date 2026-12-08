@@ -1,6 +1,6 @@
-# Builds Jint.DevTools for netstandard2.1 with a Roslyn new enough for this repo (SDK 10.0.4xx; the
-# repo's Jint.SourceGenerators is compiled against Microsoft.CodeAnalysis 5.9, which the 10.0.1xx SDKs'
-# compiler refuses to load). Pass -SdkRoot to point at any dotnet root that has SDK >= 10.0.400.
+# Builds Jint.DevTools for netstandard2.1 with the SDK this repo's global.json asks for (11.0.100 or later
+# in the 11.0 line; Jint.SourceGenerators is compiled against Microsoft.CodeAnalysis 5.12, which an older
+# SDK's compiler refuses to load). Pass -SdkRoot to point at any dotnet root that has SDK >= 11.0.100.
 param(
   [string]$SdkRoot = "",
   [string]$Configuration = "Release"

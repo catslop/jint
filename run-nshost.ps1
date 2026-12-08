@@ -28,6 +28,8 @@ if ($SdkRoot) {
   if (-not (Test-Path "$SdkRoot\dotnet.exe")) { throw "no dotnet.exe in -SdkRoot $SdkRoot (pass a dotnet root with the SDK global.json asks for)" }
   $env:PATH = "$SdkRoot;$env:PATH"; $env:DOTNET_ROOT = $SdkRoot
 } elseif (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw "no dotnet on PATH: pass -SdkRoot <a dotnet root>" }
+# NsHost targets net8.0; with DOTNET_ROOT at the SDK folder (11.0 runtime only) it runs on 11.0.
+if (-not $env:DOTNET_ROLL_FORWARD) { $env:DOTNET_ROLL_FORWARD = "Major" }
 & "$repo\build-ns21.ps1" -SdkRoot $SdkRoot | Out-Null
 dotnet build "$repo\samples\NsHost\NsHost.csproj" -c Release | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "NsHost build failed" }

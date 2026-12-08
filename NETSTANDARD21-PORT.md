@@ -10,11 +10,13 @@ In Jint core the only change is one early return in `DebugHandler.Pause` (see be
 | script | what it does | parameters |
 |---|---|---|
 | `build-ns21.ps1` | builds `Jint.DevTools` and `Jint` for netstandard2.1 into `artifacts\bin\Jint.DevTools\release_netstandard2.1\` | `-SdkRoot <dotnet root>` (default: the `dotnet` on PATH), `-Configuration` (default `Release`) |
-| `test-ns21.ps1` | runs `Jint.Tests.DevTools` against the netstandard2.1 assets on net10.0; log in `artifacts\test-ns21.log` | `-SdkRoot`, `-Filter <test filter>` |
+| `test-ns21.ps1` | runs `Jint.Tests.DevTools` against the netstandard2.1 assets; log in `artifacts\test-ns21.log` | `-SdkRoot`, `-Filter <test filter>`, `-Framework` (default `net11.0`; `net10.0` where that runtime is installed) |
 | `run-nshost.ps1` | builds and starts the `samples/NsHost` sample detached; log in `artifacts\nshost.log` | `-Port` (default 9304), `-Script` (default `samples/NsHost/jint-loop.js`), `-SdkRoot`, `-Stop` |
 
 `global.json` asks for SDK 11.0.100 or later in the 11.0 line (older compilers cannot load `Jint.SourceGenerators`).
 `-SdkRoot` can name a dotnet root that is not installed; no `dotnet.exe` there, or no `dotnet` at all, is an error.
+`test-ns21.ps1` and `run-nshost.ps1` set `DOTNET_ROLL_FORWARD=Major` when unset, so a root with only the 11.0 runtime runs
+`Jint.Repl` (net10.0, started by two tests) and NsHost (net8.0).
 
 `samples/NsHost` is a net8.0 console on the netstandard2.1 DLLs: it pumps a script in `ThreadMode.HostOwned` (the shape of
 a per-frame update), calls its `tick()` every 200 ms and serves CDP on `127.0.0.1:<port>`.
